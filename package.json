@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "discover": "node --env-file-if-exists=.env src/cli.js discover",
+    "watch": "node --env-file-if-exists=.env src/watch-cli.js",
     "pair": "node --env-file-if-exists=.env src/cli.js pair",
     "test": "node --test",
     "check": "node --check src/server.js && node --check src/cli.js && node --test"

@@ -67,6 +67,31 @@ curl http://127.0.0.1:3000/ready
 
 The default service listens on loopback. See [API and configuration](docs/api.md) and [deployment](docs/deployment.md) for server integration.
 
+### Watch HomeKit events (experimental)
+
+From the project directory, use the same environment and saved pairing as the API. No setup code is needed.
+
+```sh
+npm run watch
+```
+
+This standalone diagnostic reads the station once, then requests notifications for supported measurements that advertise the HomeKit `ev` permission. It leaves the API, cache and pairing file unchanged. In the supplied container image, run `node src/watch-cli.js` with the same environment and pairing volume.
+
+Example output with simulated data (UTC timestamps omitted):
+
+```text
+[1.11] temperature subscribed, initial 24 °C
+[1.21] humidity rejected (-70406), initial 55 %
+[1.31] battery read only, initial 89 %
+event [1.11] temperature 24 -> 26 °C
+```
+
+Match `[accessoryID.characteristicID]` to `characteristic` in `GET /api/readings`. A successful subscription still needs a real event to confirm delivery. `read only` means no events were advertised, `rejected` includes the station's error code and `unconfirmed` means a per-characteristic result was missing. The command exits if there are no active subscriptions.
+
+For a hardware check, compare the initial readings with the API, then watch for 24–48 hours. Note which measurements deliver events and how often. Timestamps record receipt time. Silence alone cannot distinguish unchanged readings from a silent connection failure. This diagnostic does no periodic polling.
+
+After a detected disconnect, the watcher waits five seconds, reads the full state again and resubscribes. Failed reconnections use increasing delays up to 60 seconds. Initial connection failure or a 30-second setup timeout stops the command. Press Ctrl+C to stop. Keep logs private and share only sanitized observations.
+
 ## Development
 
 ```sh
@@ -77,7 +102,7 @@ npm audit --omit=optional --audit-level=high
 
 The project uses the TCP/IP modules of [hap-controller](https://github.com/Apollon77/hap-controller-node) directly. `.npmrc` disables dependency lifecycle scripts and omits optional Bluetooth native dependencies, which this project does not need. Keep that configuration when installing; the full optional dependency tree can report unrelated Bluetooth dependency advisories.
 
-Tests cover data mapping, caching, error responses, authentication, configuration, credential storage, and worker termination. Each station request uses a disposable worker process with a 15-second deadline. Pairing allows 90 seconds and is never automatically retried. The HTTP API is read-only; it has no pairing, reset, or characteristic-write routes.
+Tests cover data mapping, caching, error responses, authentication, configuration, credential storage, event subscriptions and worker termination. Each API station read uses a disposable worker process with a 15-second deadline. Pairing allows 90 seconds and is never automatically retried. The HTTP API is read-only; it has no pairing, reset, or characteristic-write routes.
 
 ## Publishing
 
