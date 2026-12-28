@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { configFromEnv } from './config.js';
 import { discoverStation, selectDevice, runHomeKitTask } from './homekit.js';
-import { loadPairing } from './storage.js';
+import { assertPairingStorageWritable } from './storage.js';
 import { NetatmoAdapter } from './adapter.js';
 
 async function promptPin() {
@@ -29,7 +29,7 @@ async function main() {
     return;
   }
   if (command !== 'pair') throw new Error('Usage: npm run discover | npm run pair');
-  if (await loadPairing(config.pairingFile)) throw new Error('Pairing file already exists. Back it up; do not overwrite working credentials.');
+  await assertPairingStorageWritable(config.pairingFile);
   let device;
   if (config.deviceId) {
     device = { id: config.deviceId, address: config.stationHost, port: config.stationPort, pairMethod: 0 };

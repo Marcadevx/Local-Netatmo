@@ -56,7 +56,9 @@ npm run pair
 npm start
 ```
 
-Pairing creates `data/pairing.json` with mode `0600`, then attempts a real sensor read. The containing directory is created with mode `0700`. Treat this file as a device credential. Back it up privately and keep it when moving the adapter to another host. The CLI refuses to overwrite an existing pairing. If the verification read fails after pairing, keep the saved credentials and investigate connectivity instead of pairing again.
+Before discovery or the setup code prompt, `npm run pair` checks for an existing `PAIRING_FILE` and tests creating, writing, renaming and removing a private temporary file in its directory. If this fails, no pairing is attempted. Check permissions and container volume ownership using the account that runs the command.
+
+Pairing creates `data/pairing.json` with mode `0600`, then attempts a real sensor read. The containing directory is created with mode `0700`. Treat this file as a device credential. Back it up privately and keep it when moving the adapter to another host. The CLI refuses to overwrite an existing pairing. If storage fails after the station accepts pairing, check the file and run `npm run discover` before retrying. If the verification read fails after pairing, keep the saved credentials and investigate connectivity instead of pairing again.
 
 ```sh
 curl http://127.0.0.1:3000/api/readings
