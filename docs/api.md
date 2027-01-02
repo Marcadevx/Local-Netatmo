@@ -1,6 +1,6 @@
 # API and configuration
 
-All endpoints return JSON. Responses use `Cache-Control: no-store`. If `API_TOKEN` is configured, every endpoint requires `Authorization: Bearer <token>`, including health endpoints.
+All endpoints except the SSE stream return JSON. Responses use `Cache-Control: no-store`. If `API_TOKEN` is configured, every endpoint requires `Authorization: Bearer <token>`, including health endpoints.
 
 | Method and path | Behavior |
 | --- | --- |
@@ -8,6 +8,7 @@ All endpoints return JSON. Responses use `Cache-Control: no-store`. If `API_TOKE
 | `GET /ready` | Performs or reuses a recent successful sensor read; 200 only if it succeeds |
 | `GET /api/status` | Whether a structurally valid local pairing file exists; does not verify connectivity |
 | `GET /api/readings` | Latest HomeKit snapshot, cached for 30 seconds by default |
+| `GET /api/events` | Live SSE stream of complete snapshots when event mode is connected |
 
 Illustrative reading fragment, not a captured station response:
 
@@ -74,3 +75,11 @@ With `UPDATE_MODE=events`, the server reads the station, subscribes to supported
 Live snapshots add `events: { verifiedAt, resyncSeconds }`. Here `readAt` is the last accepted station update and `verifiedAt` is the last full read (UTC ISO timestamps). Quiet readings can be older than two minutes. A full read is required within the configured interval plus 15 seconds, even if other sensors keep sending events. A silent subscription failure can delay changes until the next full read.
 
 `GET /api/status` retains `paired` and adds `events: { state, subscribed, verifiedAt }` in event mode. The state is `connecting`, `connected`, `unsupported` or `disconnected`. A failed read, disconnect or worker timeout invalidates the event state. The worker retries after 5 seconds with exponential backoff up to 60 seconds (unsupported stations retry at the resync interval). During recovery, REST requests use the original on-demand read and cache behavior. Setup is limited to 30 seconds. The background worker has no API token.
+
+## Live readings over SSE
+
+Use `GET /api/events` with the same Bearer header as the REST endpoints. With `UPDATE_MODE=events`, a connected station returns HTTP 200 and `text/event-stream`. An unauthenticated request to a protected server returns 401. Polling mode returns 404. While connecting, disconnected or unsupported the endpoint returns 503. Clients can fall back to `/api/readings` and retry later.
+
+Each connection immediately receives a complete `snapshot` event, followed by complete snapshots after accepted notifications and full station reads. The `data` field contains the same JSON object as `/api/readings`, including `events.verifiedAt` and `events.resyncSeconds`. Replace the entire previous state. A blank line terminates each event. Ignore comment lines starting with a colon.
+
+The server sends a comment every 15 seconds to keep the HTTP connection alive. This does not refresh the station verification timestamp. Disable proxy buffering and allow long-lived responses. Disconnects, shutdown or excessive backlog close the stream. Reconnect for the current snapshot. No event history is stored and changes during outages may be missed.

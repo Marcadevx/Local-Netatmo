@@ -1,3 +1,4 @@
+import { streamReadings } from './sse.js';
 import { Hono } from 'hono';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { AdapterError } from './adapter.js';
@@ -22,6 +23,7 @@ export function createApp(adapter, config) {
     paired: await adapter.paired(),
     ...(adapter.events && { events: adapter.events.status() }),
   }));
+  app.get('/api/events', c => streamReadings(c, adapter.events));
   app.get('/api/readings', async (c) => c.json(await adapter.read()));
   app.onError((error, c) => error instanceof AdapterError
     ? c.json({ error: error.code, message: error.message }, error.status)
