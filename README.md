@@ -73,6 +73,16 @@ Set `UPDATE_MODE=events` in the API environment and restart the server with its 
 
 A full read every 15 minutes updates non-reporting measurements and checks station reachability. Set `RESYNC_INTERVAL_SECONDS` to change this. A failed session discards the event state and REST falls back to ordinary on-demand reads. Return to `UPDATE_MODE=poll` and restart to disable background activity. Older clients with a two-minute freshness check should stay in polling mode until upgraded. See [API details](docs/api.md).
 
+### Stream live readings
+
+Once event mode is connected, try the following in another terminal on the server (loopback without a token).
+
+```sh
+curl -N http://127.0.0.1:3000/api/events
+```
+
+For a protected server, include the same Bearer header as for REST. Every `snapshot` contains all modules. Reconnect after a disconnect to receive the latest state. Existing REST clients can continue using `/api/readings`. See [stream format and fallback](docs/api.md#live-readings-over-sse).
+
 ### Watch HomeKit events (experimental)
 
 From the project directory, use the same environment and saved pairing as the API. No setup code is needed.
