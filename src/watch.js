@@ -3,7 +3,7 @@ import { normalizeAccessories } from './readings.js';
 const idOf = ({ aid, iid }) => `${aid}.${iid}`;
 const valueOf = ({ value, status }) => !status && Number.isFinite(value) ? value : 'unavailable';
 
-function sensors(database) {
+export function sensors(database) {
   const events = new Set();
   for (const { aid, services } of database.accessories) {
     for (const { characteristics } of services) {
@@ -47,7 +47,7 @@ async function subscribe(client, readings) {
 }
 
 // One independent session. A reconnect starts with a fresh accessory database.
-export async function watchSession(client, { signal, log, ready }) {
+export async function watchSession(client, { signal, log, ready, changed }) {
   const { promise: ended, resolve: finish } = Promise.withResolvers();
   const stop = () => finish('stopped');
   const disconnect = () => finish('disconnected');
@@ -60,6 +60,7 @@ export async function watchSession(client, { signal, log, ready }) {
       return;
     }
     if (!Array.isArray(message?.characteristics)) return;
+    const updates = [];
     for (const change of message.characteristics) {
       if (!change) continue;
       const item = readings.get(idOf(change));
@@ -67,7 +68,13 @@ export async function watchSession(client, { signal, log, ready }) {
       const next = valueOf(change);
       log(`event ${item.label} ${item.value} -> ${next}${next === 'unavailable' ? '' : item.unit}`);
       item.value = next;
+      updates.push({
+        characteristic: idOf(change),
+        status: Number.isInteger(change.status) ? change.status : 0,
+        value: Number.isFinite(next) ? next : null,
+      });
     }
+    if (updates.length) changed?.(updates);
   }
   signal.addEventListener('abort', stop, { once: true });
   client.once('event-disconnect', disconnect);
@@ -85,7 +92,7 @@ export async function watchSession(client, { signal, log, ready }) {
       if (item.state === 'subscribed') active++;
     }
     if (!active) return 'unsupported';
-    ready(active);
+    ready(active, database);
     const initial = pending;
     pending = null;
     for (const message of initial) onEvent(message);
