@@ -18,7 +18,10 @@ export function createApp(adapter, config) {
     const readings = await adapter.read();
     return c.json({ status: 'ready', readAt: readings.readAt });
   });
-  app.get('/api/status', async (c) => c.json({ paired: await adapter.paired() }));
+  app.get('/api/status', async (c) => c.json({
+    paired: await adapter.paired(),
+    ...(adapter.events && { events: adapter.events.status() }),
+  }));
   app.get('/api/readings', async (c) => c.json(await adapter.read()));
   app.onError((error, c) => error instanceof AdapterError
     ? c.json({ error: error.code, message: error.message }, error.status)

@@ -67,6 +67,12 @@ curl http://127.0.0.1:3000/ready
 
 The default service listens on loopback. See [API and configuration](docs/api.md) and [deployment](docs/deployment.md) for server integration.
 
+### Use HomeKit notifications in the API (opt-in)
+
+Set `UPDATE_MODE=events` in the API environment and restart the server with its existing pairing. Check `GET /api/status` for `events.state`, `subscribed` and `verifiedAt`. Stop any separate diagnostic watcher first. One background worker shares the latest complete state across REST clients. No new pairing or data migration is needed.
+
+A full read every 15 minutes updates non-reporting measurements and checks station reachability. Set `RESYNC_INTERVAL_SECONDS` to change this. A failed session discards the event state and REST falls back to ordinary on-demand reads. Return to `UPDATE_MODE=poll` and restart to disable background activity. Older clients with a two-minute freshness check should stay in polling mode until upgraded. See [API details](docs/api.md).
+
 ### Watch HomeKit events (experimental)
 
 From the project directory, use the same environment and saved pairing as the API. No setup code is needed.
